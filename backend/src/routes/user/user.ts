@@ -1,15 +1,12 @@
 import express from 'express';
-// import { generalRateLimiter } from '../../middlewares/rateLimiting';
 import { UserRepository } from '../../db/MongoDB/UserRepository';
 import { auth } from '../../middlewares/auth';
 import { Upload } from '@aws-sdk/lib-storage';
 import { BUCKET_NAME } from '../../configs';
-import { DeleteObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { s3 } from '../..';
 import { getLogger, runWithLogger } from '../../observability/requestLoggerContext';
 import { handleError, validate } from '../../lib';
 import { fetchAvatarSchema, preferencesSchema, uploadAvatarSchema } from './schemas';
-import UsageRepository from '../../db/MongoDB/UsageRepository';
 import { deleteFromS3, getS3ObjectStream } from '../../lib/file_management';
 import { MongoDB } from '../../db/MongoDB/mongodb';
 import { pipeline } from 'node:stream/promises';
@@ -248,28 +245,6 @@ router.delete('/avatar', async (req, res) => {
         return res.status(200).send();
     } catch (err) {
         await db?.abortTransaction()
-        runWithLogger(log, () => handleError(res, err))
-    }
-})
-
-router.get('/usage', async (req, res) => {
-    const log = getLogger().child({ module: 'user', route: 'GET /api/user/usage' });
-
-    try {
-        log.info('user usage request received')
-
-        const usageRepository = new UsageRepository()
-
-        const result = await runWithLogger(log, () => usageRepository.getByUserId(req.user!.userId))
-        log.debug({ result })
-        if (!result) {
-            log.info('User not found')
-            return res.status(401).send()
-        }
-        log.info('User found')
-
-        res.status(200).json({ status: 'success', data: result })
-    } catch (err) {
         runWithLogger(log, () => handleError(res, err))
     }
 })

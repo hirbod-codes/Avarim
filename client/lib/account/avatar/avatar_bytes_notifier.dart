@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:avarim/api/dio/dio_providers.dart';
+import 'package:avarim/api/dio/global_error_interceptor.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -30,7 +31,10 @@ class AvatarBytesNotifier extends Notifier<Uint8List?> {
   Future<void> refresh({String? cachedAvatarKey}) async {
     try {
       final authDio = ref.read(authDioProvider);
-      final response = await authDio.get('/api/user/avatar', options: Options(responseType: ResponseType.bytes));
+      final response = await authDio.get(
+        '/api/user/avatar',
+        options: Options(responseType: ResponseType.bytes, extra: {GlobalErrorInterceptor.silentErrorsKey: true}),
+      );
       if (response.data == null) return;
 
       final bytes = Uint8List.fromList(response.data!);

@@ -5,8 +5,10 @@ import 'package:avarim/api/providers/audio_links.dart';
 import 'package:avarim/api/models/audio.dart';
 import 'package:avarim/app_config.dart';
 import 'package:avarim/auth/token_storage.dart';
+import 'package:avarim/cache/cache.dart';
 import 'package:avarim/components/contents/players/audio/audio_player_provider.dart';
 import 'package:avarim/components/contents/players/audio/audio_player_screen.dart';
+import 'package:avarim/components/global/audio_cache_service.dart';
 import 'package:avarim/components/global/notification_service.dart';
 import 'package:avarim/l10n/app_localizations.dart';
 import 'package:avarim/lib/talker.dart';
@@ -78,10 +80,19 @@ class _AudioContainerState extends ConsumerState<AudioContainer> {
   String? _url;
   bool _loading = true;
 
+  // The audio's cached copy while it is in use (a blob: URL on web), released with this widget.
+  CachedResource? _cachedAudio;
+
   @override
   void initState() {
     super.initState();
     initiate();
+  }
+
+  @override
+  void dispose() {
+    _cachedAudio?.release();
+    super.dispose();
   }
 
   Future<void> initiate() async {
@@ -94,8 +105,19 @@ class _AudioContainerState extends ConsumerState<AudioContainer> {
       final token = await storage.getAccessToken();
       if (!mounted) return;
 
+      // A cached copy plays from there: no signed token (so no request) and no download. The global player's
+      // PlaybackController (managed) does this itself.
+      CachedResource? cached;
+      if (!widget.managed) {
+        cached = await AudioCacheService.instance.openAudio(widget.audioId);
+        if (!mounted) {
+          cached?.release();
+          return;
+        }
+      }
+
       String? signedToken;
-      if (kIsWeb && !widget.managed) {
+      if (kIsWeb && !widget.managed && cached == null) {
         signedToken = await ref.read(audioControllerProvider).getSignedToken(audioId: widget.audioId);
         if (!mounted) return;
       }
@@ -105,7 +127,8 @@ class _AudioContainerState extends ConsumerState<AudioContainer> {
           _token = token;
         }
         _audio = audio;
-        _url = widget.managed ? '' : '${AppConfig.apiUrl}/api/audio/file${kIsWeb ? '/web' : ''}/${_audio!.id}${signedToken == null ? '' : '/$signedToken'}';
+        _cachedAudio = cached;
+        _url = widget.managed ? '' : (cached?.url ?? '${AppConfig.apiUrl}/api/audio/file${kIsWeb ? '/web' : ''}/${_audio!.id}${signedToken == null ? '' : '/$signedToken'}');
         _loading = false;
       });
     } catch (e) {

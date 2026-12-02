@@ -20,9 +20,11 @@ import 'package:avarim/api/providers/audio_links.dart';
 import 'package:avarim/api/root_navigator_key.dart';
 import 'package:avarim/app_config.dart';
 import 'package:avarim/auth/token_storage.dart';
+import 'package:avarim/cache/cache.dart';
 import 'package:avarim/components/contents/players/audio/audio_player_factory.dart';
 import 'package:avarim/components/contents/players/audio/audio_player_interface.dart';
 import 'package:avarim/components/contents/players/audio/equalizer_settings.dart';
+import 'package:avarim/components/global/audio_cache_service.dart';
 import 'package:avarim/components/global/audio_player_service.dart';
 import 'package:avarim/components/global/notification_service.dart';
 import 'package:avarim/components/global/system_media_session.dart';
@@ -46,6 +48,14 @@ class PlaybackController {
 
   Object? _sessionToken;
   SessionTrack? _sessionTrack;
+
+  // The cached copy of the track that is playing, as a URL (a blob: URL on web). It is released once the next track
+  // has been opened, or when the queue is closed.
+  CachedResource? _cachedAudio;
+
+  // A track that is streamed from the server and is stored in the cache once it really plays (not when it is only
+  // loaded: a restored queue must not download its track just by being there).
+  ({String audioId, String url})? _pendingStore;
 
   /// The audio engine everything talks to. Created on first use, kept from track to track (so the equalizer, volume
   /// and speed stay), released when the queue is closed.
@@ -99,6 +109,15 @@ class PlaybackController {
     final player = _player;
     _player = null;
     if (player != null) unawaited(player.dispose());
+
+    _pendingStore = null;
+    _swapCachedAudio(null);
+  }
+
+  void _swapCachedAudio(CachedResource? next) {
+    final previous = _cachedAudio;
+    _cachedAudio = next;
+    previous?.release();
   }
 
   // ---- loading a track -----------------------------------------------------
@@ -113,24 +132,50 @@ class PlaybackController {
     // The engine may still say "ended" for the track before: that isn't a new end.
     _lastStatus = player.state.status;
 
+    // What is waiting to be stored belonged to the track that is being replaced.
+    _pendingStore = null;
+
+    CachedResource? cached;
     try {
       final accessToken = await container.read(tokenStorageProvider).getAccessToken();
+
+      // A track in the cache plays from there: no signed token (so no request) and no download.
+      cached = await AudioCacheService.instance.openAudio(audioId);
+      if (ticket != _ticket) {
+        cached?.release();
+        return;
+      }
+
       String? signedToken;
-      if (kIsWeb) signedToken = await container.read(audioControllerProvider).getSignedToken(audioId: audioId);
-      if (ticket != _ticket) return;
+      if (kIsWeb && cached == null) signedToken = await container.read(audioControllerProvider).getSignedToken(audioId: audioId);
+      if (ticket != _ticket) {
+        cached?.release();
+        return;
+      }
 
       if (accessToken == null || accessToken.isEmpty) {
+        cached?.release();
         NotificationService.showError(message: _failureText());
         return;
       }
 
-      final url = '${AppConfig.apiUrl}/api/audio/file${kIsWeb ? '/web' : ''}/$audioId${signedToken == null ? '' : '/$signedToken'}';
+      final streamUrl = '${AppConfig.apiUrl}/api/audio/file${kIsWeb ? '/web' : ''}/$audioId${signedToken == null ? '' : '/$signedToken'}';
+      final url = cached?.url ?? streamUrl;
       final headers = {'Authorization': 'Bearer $accessToken'};
 
       _attachSession(state, audioId, headers, ticket);
 
       await player.open(url, headers: headers);
-      if (ticket != _ticket) return;
+      if (ticket != _ticket) {
+        cached?.release();
+        return;
+      }
+
+      // The new track is open, so the previous track's cached copy is no longer needed.
+      final fromCache = cached != null;
+      _swapCachedAudio(cached);
+      cached = null; // the controller owns it now
+      _pendingStore = (kIsWeb && !fromCache) ? (audioId: audioId, url: streamUrl) : null;
 
       // The user's equalizer settings follow them from track to track.
       unawaited(EqualizerStore.applyTo(player.equalizer));
@@ -138,6 +183,7 @@ class PlaybackController {
       // Not awaited: play() may only complete when playback stops.
       if (state.autoPlay && !player.state.hasError) unawaited(player.play());
     } catch (e, st) {
+      cached?.release();
       talker.error('could not start $audioId', e, st);
       if (ticket == _ticket) NotificationService.showError(message: _failureText());
     }
@@ -155,6 +201,13 @@ class PlaybackController {
     _lastStatus = s.status;
 
     if (ended && !wasEnded) AudioPlayerService.trackEnded();
+
+    // The track that was streamed has started playing: keep a copy for next time.
+    final pending = _pendingStore;
+    if (pending != null && s.status == AudioPlayerStatus.playing) {
+      _pendingStore = null;
+      AudioCacheService.instance.storeAudio(pending.audioId, pending.url);
+    }
   }
 
   // ---- the OS media controls ----------------------------------------------

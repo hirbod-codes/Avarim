@@ -47,9 +47,9 @@ router.get('/supported_auth_methods', async (req: Request, res: Response) => {
     }
 });
 
-router.post('/otp/reset', auth, async (req: Request, res: Response) => { })
+router.post('/otp/reset', auth, async (req: Request, res: Response) => { /** To Do */ })
 
-router.post('/otp/reset/verify', auth, async (req: Request, res: Response) => { })
+router.post('/otp/reset/verify', auth, async (req: Request, res: Response) => { /** To Do */ })
 
 router.post('/otp/request', unAuth, async (req: Request, res: Response) => {
     const log = getLogger().child({ module: 'auth', route: 'POST /api/auth/otp/request' });
@@ -132,6 +132,7 @@ router.post('/otp/verify', unAuth, async (req: Request, res: Response) => {
                 language: 'fa',
                 calendar: 'persian',
                 timezone: 'utc',
+                approved: false,
             }))
             log.debug({ creationResult: created });
             if (!created || !created.acknowledged) {
@@ -148,6 +149,11 @@ router.post('/otp/verify', unAuth, async (req: Request, res: Response) => {
             }
         }
         else userId = user._id.toString()
+
+        if (user && user.approved !== true) {
+            log.error('User is not approved');
+            return res.status(500).json({ status: 'error', error_code: 'VERIFICATION_FAILED' });
+        }
 
         let tokens
         if (user) {
@@ -167,9 +173,9 @@ router.post('/otp/verify', unAuth, async (req: Request, res: Response) => {
     }
 });
 
-router.post('/email/reset', auth, async (req: Request, res: Response) => { })
+router.post('/email/reset', auth, async (req: Request, res: Response) => { /** To Do */ })
 
-router.post('/email/reset/verify', auth, async (req: Request, res: Response) => { })
+router.post('/email/reset/verify', auth, async (req: Request, res: Response) => { /** To Do */ })
 
 router.post('/email/register', unAuth, async (req: Request, res: Response) => {
     const log = getLogger().child({ module: 'auth', route: 'POST /api/auth/email/register' });
@@ -190,7 +196,7 @@ router.post('/email/register', unAuth, async (req: Request, res: Response) => {
         log.info('fetching user data');
         if (await runWithLogger(log, () => ur.getByEmail(email!))) {
             log.info({ email }, 'Rejected registration: email already taken');
-            // successful response is sent, to improve users privacy
+            // successful response is sent, to protect users privacy
             return res.status(204).json({ status: 'success' });
         }
 
@@ -260,6 +266,7 @@ router.post('/email/verify', unAuth, async (req: Request, res: Response) => {
             language: 'en',
             calendar: 'gregorian',
             timezone: 'utc',
+            approved: false,
         }))
         log.debug({ created })
         if (!created || !created.acknowledged) {
@@ -279,12 +286,14 @@ router.post('/email/verify', unAuth, async (req: Request, res: Response) => {
             return res.status(500).json({ status: 'error', error_code: 'FETCH_FAILED' });
         }
 
+        return res.status(200).json({ status: 'success', data: { user } });
+
         const { accessToken, refreshToken } = await runWithLogger(log, () => issueTokens(res, userId, client, req.headers['user-agent']))
 
         if (client === 'web')
-            return res.json({ status: 'success', data: { user, accessToken } });
+            return res.status(200).json({ status: 'success', data: { user, accessToken } });
 
-        return res.json({ status: 'success', data: { user, accessToken, refreshToken } });
+        return res.status(200).json({ status: 'success', data: { user, accessToken, refreshToken } });
     } catch (err: any) {
         runWithLogger(log, () => handleError(res, err))
     }
@@ -307,7 +316,9 @@ router.post('/email/password-reset', unAuth, async (req: Request, res: Response)
         }
 
         log.info('fetching user with the email');
-        if (!await runWithLogger(log, () => ur.getByEmail(email!))) {
+        const user = await runWithLogger(log, () => ur.getByEmail(email!))
+        log.debug({ user })
+        if (!user || user.approved !== true) {
             log.info({ email }, 'Rejected registration: email not found');
             // successful response is sent, to improve users privacy
             return res.status(204).json({ status: 'success' });
@@ -391,7 +402,7 @@ router.post('/email_Without_verification_code/register', unAuth, async (req: Req
         log.info('fetching user data');
         if (await runWithLogger(log, () => ur.getByEmail(email!))) {
             log.info({ email }, 'Rejected registration: email already taken');
-            // successful response is sent, to improve users privacy
+            // successful response is sent, to protect users privacy
             return res.status(204).json({ status: 'success' });
         }
 
@@ -409,6 +420,7 @@ router.post('/email_Without_verification_code/register', unAuth, async (req: Req
             language: 'en',
             calendar: 'gregorian',
             timezone: 'utc',
+            approved: false,
         }))
         log.debug({ created })
         if (!created || !created.acknowledged) {
@@ -425,12 +437,14 @@ router.post('/email_Without_verification_code/register', unAuth, async (req: Req
             return res.status(500).json({ status: 'error', error_code: 'FETCH_FAILED' });
         }
 
-        const { accessToken, refreshToken } = await runWithLogger(log, () => issueTokens(res, userId, client, req.headers['user-agent']))
+        return res.status(200).json({ status: 'success', data: { user } });
 
-        if (client === 'web')
-            return res.json({ status: 'success', data: { user, accessToken } });
+        // const { accessToken, refreshToken } = await runWithLogger(log, () => issueTokens(res, userId, client, req.headers['user-agent']))
 
-        return res.json({ status: 'success', data: { user, accessToken, refreshToken } });
+        // if (client === 'web')
+        //     return res.json({ status: 'success', data: { user, accessToken } });
+
+        // return res.json({ status: 'success', data: { user, accessToken, refreshToken } });
     } catch (err: any) {
         runWithLogger(log, () => handleError(res, err))
     }
@@ -446,7 +460,7 @@ router.post('/login', unAuth, async (req: Request, res: Response) => {
         const ur = new UserRepository();
 
         const user = await runWithLogger(log, () => ur.getByEmail(email!))
-        if (!user || !user.email || !user.password) {
+        if (!user || !user.email || !user.password || user.approved !== true) {
             log.info({ email }, 'Rejected login: no matching account');
             return res.status(401).json({ status: 'error', error_code: 'INVALID_CREDENTIALS' });
         }

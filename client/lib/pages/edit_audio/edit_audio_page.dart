@@ -185,10 +185,11 @@ class _StartStep extends ConsumerWidget {
   }
 
   /// Pick several files and upload them one after the other.
-  Future<void> _uploadMany(BuildContext context, WidgetRef ref) async {
+  /// [mode] decides what a failed file does: stop the batch, or be skipped (and retried afterwards from the list).
+  Future<void> _uploadMany(BuildContext context, WidgetRef ref, {BatchMode mode = BatchMode.stopOnFailure}) async {
     final files = await pickAudioFiles();
     if (!context.mounted || files.isEmpty) return;
-    unawaited(ref.read(batchUploadProvider.notifier).start(files));
+    unawaited(ref.read(batchUploadProvider.notifier).start(files, mode: mode));
   }
 
   @override
@@ -213,6 +214,12 @@ class _StartStep extends ConsumerWidget {
           onPressed: () => _uploadMany(context, ref),
           icon: const Icon(Icons.library_music_outlined),
           label: const Text('Upload multiple audios'),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => _uploadMany(context, ref, mode: BatchMode.skipFailures),
+          icon: const Icon(Icons.playlist_add_check),
+          label: const Text('Upload multiple audios (skip failed ones)'),
         ),
       ],
     );

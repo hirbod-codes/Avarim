@@ -70,17 +70,38 @@ export class UserRepository implements IRepository, ISeedable {
 
     async get(id: string): Promise<WithId<User> | false | undefined> {
         try {
-            // const redis = await Redis.getClient()
+            const redis = await Redis.getClient()
 
-            // const userJson = await redis.get(`${collectionName}:${id}`)
-            // if (userJson)
-            //     return JSON.parse(userJson)
+            const userJson = await redis.get(`${collectionName}:${id}`)
+            if (userJson)
+                return JSON.parse(userJson)
 
             const user = (await UserRepository.collection!.find({ _id: ObjectId.createFromHexString(id) }, { session: this.session }).toArray())[0]
             if (!user)
                 return undefined
 
-            // await redis.set(`${collectionName}:${id}`, JSON.stringify(user), 'EX', UserRepository.USER_DATA_CACHE_TTL_SECONDS)
+            await redis.set(`${collectionName}:${id}`, JSON.stringify(user), 'EX', UserRepository.USER_DATA_CACHE_TTL_SECONDS)
+
+            return user
+        } catch (err) {
+            console.error(err)
+            return false
+        }
+    }
+
+    async getApproved(id: string): Promise<WithId<User> | false | undefined> {
+        try {
+            const redis = await Redis.getClient()
+
+            const userJson = await redis.get(`${collectionName}:${id}`)
+            if (userJson)
+                return JSON.parse(userJson)
+
+            const user = (await UserRepository.collection!.find({ _id: ObjectId.createFromHexString(id), approved: true }, { session: this.session }).toArray())[0]
+            if (!user)
+                return undefined
+
+            await redis.set(`${collectionName}:${id}`, JSON.stringify(user), 'EX', UserRepository.USER_DATA_CACHE_TTL_SECONDS)
 
             return user
         } catch (err) {

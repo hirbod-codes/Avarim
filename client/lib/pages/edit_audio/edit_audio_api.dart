@@ -62,12 +62,18 @@ class AudioUploadApi {
 
   /// POST /api/audio/ (multipart) => { status: 'queued', data: { id } }
   ///
-  /// success / queued carry `{ id }`; follow it with [isUploadFinished]. Not silent: a failure is toasted by
-  /// GlobalErrorInterceptor (the batch upload also shows it on the page).
-  Future<ApiCallResult<Map<String, dynamic>>> uploadAudio(PickedAudio audio, {CancelToken? cancelToken, ProgressCallback? onProgress}) {
+  /// success / queued carry `{ id }`; follow it with [isUploadFinished]. Not silent by default: a failure is toasted
+  /// by GlobalErrorInterceptor (the batch upload also shows it on the page). With [silent] there is no toast
+  /// (the batch that skips failures lists them instead).
+  Future<ApiCallResult<Map<String, dynamic>>> uploadAudio(
+    PickedAudio audio, {
+    CancelToken? cancelToken,
+    ProgressCallback? onProgress,
+    bool silent = false,
+  }) {
     return apiCall<Map<String, dynamic>>(() async {
       final form = FormData.fromMap({kUploadFileField: await audio.toMultipart()});
-      return _dio.post<dynamic>(kUploadAudioPath, data: form, cancelToken: cancelToken, onSendProgress: onProgress);
+      return _dio.post<dynamic>(kUploadAudioPath, data: form, cancelToken: cancelToken, onSendProgress: onProgress, options: silent ? _silent : null);
     }, fromJson: (data) => Map<String, dynamic>.from(data as Map));
   }
 

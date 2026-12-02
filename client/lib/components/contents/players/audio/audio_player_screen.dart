@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:avarim/api/models/audio.dart';
+import 'package:avarim/components/global/audio_cache_service.dart';
 import 'package:avarim/components/global/system_media_session.dart';
 import 'package:avarim/app_config.dart';
 import 'package:avarim/components/contents/players/audio/audio_info_panels.dart';
@@ -252,8 +254,13 @@ class _AudioPlayerScreenState extends ConsumerState<AudioPlayerScreen> {
     _gradientBrightness = brightness;
 
     try {
+      final url = '${AppConfig.apiUrl}/api/audio/coverArt/${widget.audioId}';
+      final headers = {'Authorization': 'Bearer $token'};
+      // From the cache when it has the cover (this call fills it when it doesn't), otherwise the usual way.
+      final cached = await AudioCacheService.instance.coverArt(widget.audioId, url, headers);
+      final ImageProvider provider = cached != null ? MemoryImage(cached) : NetworkImage(url, headers: headers);
       final scheme = await ColorScheme.fromImageProvider(
-        provider: NetworkImage('${AppConfig.apiUrl}/api/audio/coverArt/${widget.audioId}', headers: {'Authorization': 'Bearer $token'}),
+        provider: provider,
         brightness: brightness,
         dynamicSchemeVariant: kCoverGradientVariant,
       );
@@ -459,13 +466,68 @@ class _AudioPlayerScreenState extends ConsumerState<AudioPlayerScreen> {
 // Album art
 // ---------------------------------------------------------------------------
 
-class _AlbumArt extends StatelessWidget {
+class _AlbumArt extends StatefulWidget {
   const _AlbumArt({this.audioId, this.accessToken});
   final String? audioId;
   final String? accessToken;
 
   @override
+  State<_AlbumArt> createState() => _AlbumArtState();
+}
+
+class _AlbumArtState extends State<_AlbumArt> {
+  // The cover from the cache (or downloaded into it). Nothing is drawn while that is looked up; when the cache has
+  // nothing to offer (native platforms, no cover, ...) the image is loaded the usual way.
+  Uint8List? _bytes;
+  bool _lookedUp = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _lookUp();
+  }
+
+  @override
+  void didUpdateWidget(_AlbumArt oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.audioId != widget.audioId || oldWidget.accessToken != widget.accessToken) {
+      _bytes = null;
+      _lookedUp = false;
+      _lookUp();
+    }
+  }
+
+  Future<void> _lookUp() async {
+    final id = widget.audioId;
+    final token = widget.accessToken;
+    if (id == null || token == null) return;
+
+    final bytes = await AudioCacheService.instance.coverArt(id, '${AppConfig.apiUrl}/api/audio/coverArt/$id', {'Authorization': 'Bearer $token'});
+    if (!mounted || id != widget.audioId || token != widget.accessToken) return;
+    setState(() {
+      _bytes = bytes;
+      _lookedUp = true;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final audioId = widget.audioId;
+    final accessToken = widget.accessToken;
+    final bytes = _bytes;
+    final icon = Icon(Icons.music_note_rounded, size: 80, color: Theme.of(context).colorScheme.onSurfaceVariant);
+
+    Widget art;
+    if (audioId == null || accessToken == null) {
+      art = icon;
+    } else if (bytes != null) {
+      art = Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (context, error, stackTrace) => icon);
+    } else if (_lookedUp) {
+      art = Image.network('${AppConfig.apiUrl}/api/audio/coverArt/$audioId', fit: BoxFit.cover, headers: {'Authorization': 'Bearer $accessToken'});
+    } else {
+      art = const SizedBox.shrink();
+    }
+
     return AspectRatio(
       aspectRatio: 1,
       child: Container(
@@ -475,9 +537,7 @@ class _AlbumArt extends StatelessWidget {
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 32, offset: const Offset(0, 16))],
         ),
         clipBehavior: Clip.antiAlias,
-        child: audioId != null && accessToken != null
-            ? Image.network('${AppConfig.apiUrl}/api/audio/coverArt/$audioId', fit: BoxFit.cover, headers: {'Authorization': 'Bearer $accessToken'})
-            : Icon(Icons.music_note_rounded, size: 80, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        child: art,
       ),
     );
   }

@@ -953,4 +953,80 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get error_http_unsupported_media => 'That file type isn\'t supported.';
+
+  @override
+  String get cache_section_title => 'Cache storage';
+
+  @override
+  String get cache_refresh => 'Refresh';
+
+  @override
+  String get cache_load_failed => 'Could not read the cache. Try refreshing.';
+
+  @override
+  String get cache_used => 'Used';
+
+  @override
+  String get cache_left => 'Left';
+
+  @override
+  String get cache_limit => 'Limit';
+
+  @override
+  String get cache_kind_audio => 'Audio';
+
+  @override
+  String get cache_kind_images => 'Images';
+
+  @override
+  String get cache_kind_text => 'Text';
+
+  @override
+  String get cache_change_limit => 'Change limit';
+
+  @override
+  String get cache_browser_title => 'What this browser allows';
+
+  @override
+  String cache_max_settable(String size) {
+    return 'The most you can set here: $size';
+  }
+
+  @override
+  String cache_limit_share(int percent) {
+    return 'Your limit is $percent% of that.';
+  }
+
+  @override
+  String get cache_limit_above_browser => 'Your limit is higher than what this browser currently allows, so the cache cannot fill all of it.';
+
+  @override
+  String cache_browser_unknown(String size) {
+    return 'This browser does not say how much storage this site may use, so the limit can be set up to $size.';
+  }
+
+  @override
+  String get cache_estimates_note => 'These numbers are estimates reported by the browser.';
+
+  @override
+  String get cache_limit_dialog_title => 'Cache size limit';
+
+  @override
+  String cache_limit_dialog_range(String min, String max) {
+    return 'From $min to $max';
+  }
+
+  @override
+  String get cache_limit_shrink_warning => 'The cache is larger than this. The least recently played items will be removed.';
+
+  @override
+  String get cache_set_limit => 'Set limit';
+
+  @override
+  String cache_limit_pinned_error(String size) {
+    return 'Your pinned downloads use $size, so the limit cannot be lower than that.';
+  }
+
+  @override
+  String get cache_limit_failed => 'Could not change the cache limit.';
 }

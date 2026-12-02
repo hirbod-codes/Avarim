@@ -1964,6 +1964,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That file type isn\'t supported.'**
   String get error_http_unsupported_media;
+
+  /// No description provided for @cache_section_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache storage'**
+  String get cache_section_title;
+
+  /// No description provided for @cache_refresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get cache_refresh;
+
+  /// No description provided for @cache_load_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the cache. Try refreshing.'**
+  String get cache_load_failed;
+
+  /// No description provided for @cache_used.
+  ///
+  /// In en, this message translates to:
+  /// **'Used'**
+  String get cache_used;
+
+  /// No description provided for @cache_left.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get cache_left;
+
+  /// No description provided for @cache_limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Limit'**
+  String get cache_limit;
+
+  /// No description provided for @cache_kind_audio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get cache_kind_audio;
+
+  /// No description provided for @cache_kind_images.
+  ///
+  /// In en, this message translates to:
+  /// **'Images'**
+  String get cache_kind_images;
+
+  /// No description provided for @cache_kind_text.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get cache_kind_text;
+
+  /// No description provided for @cache_change_limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Change limit'**
+  String get cache_change_limit;
+
+  /// No description provided for @cache_browser_title.
+  ///
+  /// In en, this message translates to:
+  /// **'What this browser allows'**
+  String get cache_browser_title;
+
+  /// No description provided for @cache_max_settable.
+  ///
+  /// In en, this message translates to:
+  /// **'The most you can set here: {size}'**
+  String cache_max_settable(String size);
+
+  /// No description provided for @cache_limit_share.
+  ///
+  /// In en, this message translates to:
+  /// **'Your limit is {percent}% of that.'**
+  String cache_limit_share(int percent);
+
+  /// No description provided for @cache_limit_above_browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Your limit is higher than what this browser currently allows, so the cache cannot fill all of it.'**
+  String get cache_limit_above_browser;
+
+  /// No description provided for @cache_browser_unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'This browser does not say how much storage this site may use, so the limit can be set up to {size}.'**
+  String cache_browser_unknown(String size);
+
+  /// No description provided for @cache_estimates_note.
+  ///
+  /// In en, this message translates to:
+  /// **'These numbers are estimates reported by the browser.'**
+  String get cache_estimates_note;
+
+  /// No description provided for @cache_limit_dialog_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache size limit'**
+  String get cache_limit_dialog_title;
+
+  /// No description provided for @cache_limit_dialog_range.
+  ///
+  /// In en, this message translates to:
+  /// **'From {min} to {max}'**
+  String cache_limit_dialog_range(String min, String max);
+
+  /// No description provided for @cache_limit_shrink_warning.
+  ///
+  /// In en, this message translates to:
+  /// **'The cache is larger than this. The least recently played items will be removed.'**
+  String get cache_limit_shrink_warning;
+
+  /// No description provided for @cache_set_limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Set limit'**
+  String get cache_set_limit;
+
+  /// No description provided for @cache_limit_pinned_error.
+  ///
+  /// In en, this message translates to:
+  /// **'Your pinned downloads use {size}, so the limit cannot be lower than that.'**
+  String cache_limit_pinned_error(String size);
+
+  /// No description provided for @cache_limit_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change the cache limit.'**
+  String get cache_limit_failed;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -33,7 +33,7 @@ export async function isAdminIfAuthenticated(req: Request, res: Response, next: 
 
         const ur = new UserRepository()
 
-        const u = await runWithLogger(log, () => ur.get(payload.userId))
+        const u = await runWithLogger(log, () => ur.getApproved(payload.userId))
         log.debug({ user: u })
         if (!u || u.role !== 'admin') {
             log.info('User is not an admin');
@@ -91,7 +91,7 @@ export async function toggleDebugMode(req: Request, res: Response, next: NextFun
 
             userId = authenticationResult.userId
 
-            user = await runWithLogger(log, () => ur.get(userId!))
+            user = await runWithLogger(log, () => ur.getApproved(userId!))
             log.debug({ user })
             if (!user) {
                 log.warn('User id not found');
@@ -142,7 +142,7 @@ export async function auth(req: Request, res: Response, next: NextFunction) {
             return res.status(401).send();
         }
 
-        const user = await runWithLogger(log, () => (new UserRepository()).get(result.userId))
+        const user = await runWithLogger(log, () => (new UserRepository()).getApproved(result.userId))
         log.debug({ user })
         if (!user) {
             log.warn({ userId: result.userId }, 'Rejected: token valid but user no longer exists');

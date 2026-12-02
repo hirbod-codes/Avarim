@@ -4,9 +4,17 @@
 //
 //   for each file:  POST /api/audio/  ->  poll GET /api/audio/is_upload_finished  ->  success?  next file
 //
-// The next file is only sent once the previous one is finished processing. The first failure
-// (upload rejected, processing failed, or timed out) stops the batch: the rest is marked `skipped`
-// and the page shows the last audio that DID succeed and the one that failed.
+// The next file is only sent once the previous one is finished processing. What a failure does depends on the
+// [BatchMode]:
+//
+//   stopOnFailure  The first failure (upload rejected, processing failed, or timed out) stops the batch: the rest
+//                  is marked `skipped` and the page shows the last audio that DID succeed and the one that failed.
+//                  `retry()` continues from there.
+//
+//   skipFailures   A failed file is marked `failed` and the batch moves on to the next one. When it is over every
+//                  file that did not make it can be retried one by one (`retryItem`) or all at once
+//                  (`retryAllFailed`). A retry that fails again only updates that file's row: nothing leaves the
+//                  list until `reset()` ("Start over").
 //
 // Files already uploaded stay on the server whatever happens afterwards.
 
@@ -21,6 +29,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Polling errors tolerated in a row before the file is reported as failed (same as the single upload).
 const kMaxConsecutivePollErrors = 3;
+
+enum BatchMode {
+  /// The first failure stops the batch.
+  stopOnFailure,
+
+  /// A failed file is skipped: the batch carries on and the failures can be retried afterwards.
+  skipFailures,
+}
 
 enum BatchPhase { idle, running, failed, cancelled, done }
 
@@ -51,13 +67,17 @@ class BatchItem {
   /// Upload progress, 0..1.
   final double progress;
 
+  /// A file that did not make it and can be tried again (used by the skipFailures mode).
+  bool get canRetry => status == BatchItemStatus.failed || status == BatchItemStatus.cancelled || status == BatchItemStatus.skipped;
+
   BatchItem copyWith({BatchItemStatus? status, String? id, String? error, bool clearError = false, double? progress}) =>
       BatchItem(audio, status: status ?? this.status, id: id ?? this.id, error: clearError ? null : (error ?? this.error), progress: progress ?? this.progress);
 }
 
 class BatchUploadState {
-  const BatchUploadState({this.phase = BatchPhase.idle, this.items = const []});
+  const BatchUploadState({this.mode = BatchMode.stopOnFailure, this.phase = BatchPhase.idle, this.items = const []});
 
+  final BatchMode mode;
   final BatchPhase phase;
   final List<BatchItem> items;
 
@@ -65,12 +85,15 @@ class BatchUploadState {
 
   int get doneCount => items.where((i) => i.status == BatchItemStatus.done).length;
 
+  /// Files that did not make it and can be retried (failed, cancelled or never started).
+  int get retryableCount => items.where((i) => i.canRetry).length;
+
   /// The most recent audio that was uploaded AND processed successfully.
   BatchItem? get lastSucceeded => items.where((i) => i.status == BatchItemStatus.done).lastOrNull;
 
   BatchItem? get failedItem => items.where((i) => i.status == BatchItemStatus.failed).firstOrNull;
 
-  BatchUploadState copyWith({BatchPhase? phase, List<BatchItem>? items}) => BatchUploadState(phase: phase ?? this.phase, items: items ?? this.items);
+  BatchUploadState copyWith({BatchPhase? phase, List<BatchItem>? items}) => BatchUploadState(mode: mode, phase: phase ?? this.phase, items: items ?? this.items);
 }
 
 class BatchUploadNotifier extends Notifier<BatchUploadState> {
@@ -95,17 +118,17 @@ class BatchUploadNotifier extends Notifier<BatchUploadState> {
 
   bool _stale(int run) => run != _run || !ref.mounted;
 
-  /// Back to nothing (files already uploaded stay on the server).
+  /// Back to nothing (files already uploaded stay on the server). This is the only thing that clears the list.
   void reset() {
     _stop();
     state = const BatchUploadState();
   }
 
   /// Starts uploading [files] in order.
-  Future<void> start(List<PickedAudio> files) {
+  Future<void> start(List<PickedAudio> files, {BatchMode mode = BatchMode.stopOnFailure}) {
     if (files.isEmpty) return Future.value();
-    state = BatchUploadState(items: [for (final f in files) BatchItem(f)]);
-    return _runFrom(0);
+    state = BatchUploadState(mode: mode, items: [for (final f in files) BatchItem(f)]);
+    return _runItems([for (var i = 0; i < files.length; i++) i]);
   }
 
   /// Stops after cancelling the request in flight. A file already accepted by the server
@@ -113,7 +136,7 @@ class BatchUploadNotifier extends Notifier<BatchUploadState> {
   void cancel() {
     if (state.phase != BatchPhase.running) return;
     _stop();
-    state = BatchUploadState(
+    state = state.copyWith(
       phase: BatchPhase.cancelled,
       items: [
         for (final it in state.items)
@@ -126,9 +149,12 @@ class BatchUploadNotifier extends Notifier<BatchUploadState> {
     );
   }
 
-  /// Continues from the file that failed / was cancelled. If that file was already accepted by the
-  /// server (it has an id) it is checked again instead of being uploaded a second time.
+  // ── retrying ───────────────────────────────────────────────────────────────
+
+  /// stopOnFailure mode: continues from the file that failed / was cancelled. If that file was already accepted by
+  /// the server (it has an id) it is checked again instead of being uploaded a second time.
   void retry() {
+    if (state.mode != BatchMode.stopOnFailure) return;
     if (state.phase != BatchPhase.failed && state.phase != BatchPhase.cancelled) return;
 
     final start = state.items.indexWhere((i) => i.status != BatchItemStatus.done);
@@ -140,23 +166,56 @@ class BatchUploadNotifier extends Notifier<BatchUploadState> {
           if (n < start) it else it.copyWith(status: BatchItemStatus.pending, clearError: true, progress: 0),
       ],
     );
-    unawaited(_runFrom(start));
+    unawaited(_runItems([for (var i = start; i < state.items.length; i++) i]));
+  }
+
+  /// skipFailures mode: tries the file at [index] again (only when it did not make it and nothing is running).
+  void retryItem(int index) => _retryIndices([index]);
+
+  /// skipFailures mode: tries every file that did not make it again, one after the other.
+  void retryAllFailed() => _retryIndices([for (final (i, it) in state.items.indexed) if (it.canRetry) i]);
+
+  void _retryIndices(List<int> indices) {
+    if (state.mode != BatchMode.skipFailures || state.phase == BatchPhase.running) return;
+
+    final targets = [
+      for (final i in indices)
+        if (i >= 0 && i < state.items.length && state.items[i].canRetry) i,
+    ];
+    if (targets.isEmpty) return;
+
+    // Their rows stay where they are and show "Waiting" until it is their turn. A file the server already
+    // accepted (it has an id) is checked again instead of being uploaded a second time (see _process).
+    final chosen = targets.toSet();
+    state = state.copyWith(
+      items: [
+        for (final (n, it) in state.items.indexed)
+          if (chosen.contains(n)) it.copyWith(status: BatchItemStatus.pending, clearError: true, progress: 0) else it,
+      ],
+    );
+    unawaited(_runItems(targets));
   }
 
   // ── the loop ───────────────────────────────────────────────────────────────
 
-  Future<void> _runFrom(int start) async {
+  /// Processes the files at [indices] one after the other.
+  /// stopOnFailure: the first failure ends the run. skipFailures: the file is marked failed and the run goes on.
+  Future<void> _runItems(List<int> indices) async {
     _stop();
     final run = _run;
+    final stopOnFailure = state.mode == BatchMode.stopOnFailure;
     state = state.copyWith(phase: BatchPhase.running);
 
-    for (var i = start; i < state.items.length; i++) {
+    for (final i in indices) {
       final error = await _process(i, run);
       if (_stale(run)) return; // cancelled, reset or page closed
-      if (error != null) {
+      if (error == null) continue;
+
+      if (stopOnFailure) {
         _failAt(i, error);
         return;
       }
+      _markFailed(i, error);
     }
     state = state.copyWith(phase: BatchPhase.done);
   }
@@ -179,6 +238,8 @@ class BatchUploadNotifier extends Notifier<BatchUploadState> {
       final upload = await _api.uploadAudio(
         item.audio,
         cancelToken: token,
+        // skipFailures can fail many files: they are listed on the page, so no toast for each one.
+        silent: state.mode == BatchMode.skipFailures,
         onProgress: (sent, total) {
           if (total <= 0 || _stale(run)) return;
           final percent = sent * 100 ~/ total;
@@ -240,10 +301,18 @@ class BatchUploadNotifier extends Notifier<BatchUploadState> {
     state = state.copyWith(items: items);
   }
 
-  /// Marks file [i] failed and everything after it skipped.
+  /// skipFailures: marks file [i] failed and leaves every other file alone.
+  void _markFailed(int i, String message) {
+    if (!ref.mounted) return;
+    final items = [...state.items];
+    items[i] = items[i].copyWith(status: BatchItemStatus.failed, error: message);
+    state = state.copyWith(items: items);
+  }
+
+  /// stopOnFailure: marks file [i] failed and everything after it skipped.
   void _failAt(int i, String message) {
     if (!ref.mounted) return;
-    state = BatchUploadState(
+    state = state.copyWith(
       phase: BatchPhase.failed,
       items: [
         for (final (n, it) in state.items.indexed)

@@ -12,6 +12,7 @@ import 'package:avarim/l10n/app_localizations.dart';
 import 'package:avarim/localization/components/calendar_switcher.dart';
 import 'package:avarim/localization/components/locale_switcher.dart';
 import 'package:avarim/localization/components/timezone_switcher.dart';
+import 'package:avarim/pages/settings/cache_settings_section.dart';
 import 'package:avarim/pages/settings/change_email_sheet.dart';
 import 'package:avarim/pages/settings/change_password_sheet.dart';
 import 'package:avarim/pages/settings/change_phone_sheet.dart';
@@ -223,6 +224,11 @@ class _SettingsContent extends ConsumerState<SettingsContent> {
               ),
             ],
           ),
+
+          const SizedBox(height: 24),
+          const CacheSettingsSection(),
+
+          const SizedBox(height: 24),
 
           // if (widget.plan != null && widget.subscription != null && widget.subscription!.planTitle != 'free') ...[
           //   const SizedBox(height: 24),

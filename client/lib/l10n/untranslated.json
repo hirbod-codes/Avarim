@@ -1,1 +1,51 @@
-{}
+{
+  "de": [
+    "cache_section_title",
+    "cache_refresh",
+    "cache_load_failed",
+    "cache_used",
+    "cache_left",
+    "cache_limit",
+    "cache_kind_audio",
+    "cache_kind_images",
+    "cache_kind_text",
+    "cache_change_limit",
+    "cache_browser_title",
+    "cache_max_settable",
+    "cache_limit_share",
+    "cache_limit_above_browser",
+    "cache_browser_unknown",
+    "cache_estimates_note",
+    "cache_limit_dialog_title",
+    "cache_limit_dialog_range",
+    "cache_limit_shrink_warning",
+    "cache_set_limit",
+    "cache_limit_pinned_error",
+    "cache_limit_failed"
+  ],
+
+  "fa": [
+    "cache_section_title",
+    "cache_refresh",
+    "cache_load_failed",
+    "cache_used",
+    "cache_left",
+    "cache_limit",
+    "cache_kind_audio",
+    "cache_kind_images",
+    "cache_kind_text",
+    "cache_change_limit",
+    "cache_browser_title",
+    "cache_max_settable",
+    "cache_limit_share",
+    "cache_limit_above_browser",
+    "cache_browser_unknown",
+    "cache_estimates_note",
+    "cache_limit_dialog_title",
+    "cache_limit_dialog_range",
+    "cache_limit_shrink_warning",
+    "cache_set_limit",
+    "cache_limit_pinned_error",
+    "cache_limit_failed"
+  ]
+}
