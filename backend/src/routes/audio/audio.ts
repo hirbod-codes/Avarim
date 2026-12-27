@@ -22,6 +22,7 @@ import { Audio } from '../../db/models/Audio';
 import { Readable } from 'stream';
 import ArtistAlbumAudioRepository from '../../db/MongoDB/ArtistAlbumAudioRepository';
 import { AudioController } from '../../controllers/AudioController';
+import { getAvatarKey } from '../../db/models/Album';
 
 const router = express.Router();
 
@@ -756,13 +757,35 @@ router.get('/coverArt/:audioId', auth, async (req, res) => {
         const audio = await runWithLogger(log, () => audioRepository.get(audioId));
         log.debug({ audio });
         log.info('Checked audio ownership');
-        if (!audio || !audio.coverArtKey) {
+        if (!audio) {
             log.info('Rejected cover art request: audio not found or has no cover art');
-            return res.status(404).json({ status: 'error', message: 'Audio not found' });
+            return res.status(404).json({ status: 'error', error_code: 'AUDIO_NOT_FOUND' });
         }
 
-        const result = await getS3ObjectStream(audio.coverArtKey);
-        log.debug({ result });
+        let s3Key = audio.coverArtKey
+        log.debug({ s3Key });
+
+        let result
+
+        if (s3Key) {
+            result = await getS3ObjectStream(s3Key);
+            log.debug({ result });
+        }
+
+        if (!result) {
+            const artistAlbumAudioRepository = new ArtistAlbumAudioRepository()
+            const albums = await runWithLogger(log, () => artistAlbumAudioRepository.getBy({ $and: [{ albumId: { $exists: true } }, { audioId, albumId: { $ne: null } }] }, 0, 1))
+            let albumId: string | undefined = albums[0]?.albumId?.toString()
+
+            if (albumId) {
+                const s3AlbumKey = getAvatarKey(albumId)
+                s3Key = s3AlbumKey
+
+                result = await getS3ObjectStream(s3Key);
+                log.debug({ result });
+            }
+        }
+
         if (!result) {
             log.warn('Cover art object has no body');
             return res.status(404).json({ status: 'error', error_code: 'COVER_ART_NOT_FOUND' });
