@@ -390,125 +390,125 @@ jobs:
           path: artifacts/*
           retention-days: 1
 
-  macos-build:
-    needs: release
-    if: always() && needs.release.result == 'success' && needs.release.outputs.released == 'true' && needs.release.outputs.version != ''
-    runs-on: macos-latest
+  # macos-build:
+  #   needs: release
+  #   if: always() && needs.release.result == 'success' && needs.release.outputs.released == 'true' && needs.release.outputs.version != ''
+  #   runs-on: macos-latest
 
-    env:
-      VERSION: ${{ needs.release.outputs.version }}
-      BUILD_NUMBER: ${{ github.run_number }}
+  #   env:
+  #     VERSION: ${{ needs.release.outputs.version }}
+  #     BUILD_NUMBER: ${{ github.run_number }}
 
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - uses: actions/setup-node@v4
+  #       with:
+  #         node-version: 22
 
-      - name: Set Version
-        run: |
-          echo "VERSION=${{ needs.release.outputs.version }}" >> $GITHUB_ENV
+  #     - name: Set Version
+  #       run: |
+  #         echo "VERSION=${{ needs.release.outputs.version }}" >> $GITHUB_ENV
 
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: "3.44.1" # whatever is running locally
-          channel: stable
+  #     - uses: subosito/flutter-action@v2
+  #       with:
+  #         flutter-version: "3.44.1" # whatever is running locally
+  #         channel: stable
 
-      - name: Update version
-        working-directory: client
-        run: dart run update_flutter_version.dart
+  #     - name: Update version
+  #       working-directory: client
+  #       run: dart run update_flutter_version.dart
 
-      - name: Install flutter project dependencies
-        run: |
-          cd client
-          flutter pub get
+  #     - name: Install flutter project dependencies
+  #       run: |
+  #         cd client
+  #         flutter pub get
 
-      - name: Create SSL files
-        shell: bash
-        env:
-          SSL_CERT: ${{ secrets.SSL_CERT }}
-        run: |
-          mkdir -p client/assets/certs
-          printf '%s\n' "$SSL_CERT" > client/assets/certs/fullchain.pem
-          grep -q 'BEGIN CERTIFICATE' client/assets/certs/fullchain.pem
+  #     - name: Create SSL files
+  #       shell: bash
+  #       env:
+  #         SSL_CERT: ${{ secrets.SSL_CERT }}
+  #       run: |
+  #         mkdir -p client/assets/certs
+  #         printf '%s\n' "$SSL_CERT" > client/assets/certs/fullchain.pem
+  #         grep -q 'BEGIN CERTIFICATE' client/assets/certs/fullchain.pem
 
-      - name: Build macOS app
-        run: |
-          cd client
-          flutter build macos --release --dart-define=API_URL=https://avarim.ir:1404 --dart-define=ENV=prod
+  #     - name: Build macOS app
+  #       run: |
+  #         cd client
+  #         flutter build macos --release --dart-define=API_URL=https://avarim.ir:1404 --dart-define=ENV=prod
 
-      - name: Package macOS
-        run: |
-          APP=$(find client/build/macos/Build/Products/Release -name "*.app" | head -1)
-          echo "Found app: $APP"
-          ditto -c -k "$APP" "avarim-macos-${{ needs.release.outputs.version }}.zip"
+  #     - name: Package macOS
+  #       run: |
+  #         APP=$(find client/build/macos/Build/Products/Release -name "*.app" | head -1)
+  #         echo "Found app: $APP"
+  #         ditto -c -k "$APP" "avarim-macos-${{ needs.release.outputs.version }}.zip"
 
-      - name: Upoad macOS artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: macos
-          path: avarim-macos-${{ needs.release.outputs.version }}.zip
-          retention-days: 1
+  #     - name: Upoad macOS artifacts
+  #       uses: actions/upload-artifact@v4
+  #       with:
+  #         name: macos
+  #         path: avarim-macos-${{ needs.release.outputs.version }}.zip
+  #         retention-days: 1
 
-  ios-build:
-    needs: release
-    if: always() && needs.release.result == 'success' && needs.release.outputs.released == 'true' && needs.release.outputs.version != ''
-    runs-on: macos-latest
+  # ios-build:
+  #   needs: release
+  #   if: always() && needs.release.result == 'success' && needs.release.outputs.released == 'true' && needs.release.outputs.version != ''
+  #   runs-on: macos-latest
 
-    env:
-      VERSION: ${{ needs.release.outputs.version }}
-      BUILD_NUMBER: ${{ github.run_number }}
+  #   env:
+  #     VERSION: ${{ needs.release.outputs.version }}
+  #     BUILD_NUMBER: ${{ github.run_number }}
 
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - uses: actions/setup-node@v4
+  #       with:
+  #         node-version: 22
 
-      - name: Set Version
-        run: |
-          echo "VERSION=${{ needs.release.outputs.version }}" >> $GITHUB_ENV
+  #     - name: Set Version
+  #       run: |
+  #         echo "VERSION=${{ needs.release.outputs.version }}" >> $GITHUB_ENV
 
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: "3.44.1" # whatever is running locally
-          channel: stable
+  #     - uses: subosito/flutter-action@v2
+  #       with:
+  #         flutter-version: "3.44.1" # whatever is running locally
+  #         channel: stable
 
-      - name: Update version
-        working-directory: client
-        run: dart run update_flutter_version.dart
+  #     - name: Update version
+  #       working-directory: client
+  #       run: dart run update_flutter_version.dart
 
-      - name: Install flutter project dependencies
-        run: |
-          cd client
-          flutter pub get
+  #     - name: Install flutter project dependencies
+  #       run: |
+  #         cd client
+  #         flutter pub get
 
-      - name: Create SSL files
-        shell: bash
-        env:
-          SSL_CERT: ${{ secrets.SSL_CERT }}
-        run: |
-          mkdir -p client/assets/certs
-          printf '%s\n' "$SSL_CERT" > client/assets/certs/fullchain.pem
-          grep -q 'BEGIN CERTIFICATE' client/assets/certs/fullchain.pem
+  #     - name: Create SSL files
+  #       shell: bash
+  #       env:
+  #         SSL_CERT: ${{ secrets.SSL_CERT }}
+  #       run: |
+  #         mkdir -p client/assets/certs
+  #         printf '%s\n' "$SSL_CERT" > client/assets/certs/fullchain.pem
+  #         grep -q 'BEGIN CERTIFICATE' client/assets/certs/fullchain.pem
 
-      - name: Build ios app
-        run: |
-          cd client
-          flutter build ios --release --no-codesign --dart-define=API_URL=https://avarim.ir:1404 --dart-define=ENV=prod
+  #     - name: Build ios app
+  #       run: |
+  #         cd client
+  #         flutter build ios --release --no-codesign --dart-define=API_URL=https://avarim.ir:1404 --dart-define=ENV=prod
 
-      - name: Create the unsigned ipa
-        run: |
-          mkdir Payload
-          mv client/build/ios/iphoneos/Runner.app/ Payload
-          zip -qq -r -9 avarim-ios-${{ needs.release.outputs.version }}.ipa Payload
+  #     - name: Create the unsigned ipa
+  #       run: |
+  #         mkdir Payload
+  #         mv client/build/ios/iphoneos/Runner.app/ Payload
+  #         zip -qq -r -9 avarim-ios-${{ needs.release.outputs.version }}.ipa Payload
 
-      - name: Upload ios artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: ios
-          path: avarim-ios-${{ needs.release.outputs.version }}.ipa
-          retention-days: 1
+  #     - name: Upload ios artifacts
+  #       uses: actions/upload-artifact@v4
+  #       with:
+  #         name: ios
+  #         path: avarim-ios-${{ needs.release.outputs.version }}.ipa
+  #         retention-days: 1
 
   create-release:
     runs-on: ubuntu-latest
@@ -519,8 +519,8 @@ jobs:
       - windows-build
       - linux-build
       - web-build
-      - macos-build
-      - ios-build
+      # - macos-build
+      # - ios-build
     if: |
       always() &&
       needs.release.outputs.released == 'true' &&
@@ -529,9 +529,10 @@ jobs:
       needs.android-build.result != 'failure' &&
       needs.windows-build.result != 'failure' &&
       needs.linux-build.result != 'failure' &&
-      needs.web-build.result != 'failure' &&
-      needs.macos-build.result != 'failure' &&
-      needs.ios-build.result != 'failure'
+      needs.web-build.result != 'failure'
+    #  &&
+    # needs.macos-build.result != 'failure' &&
+    # needs.ios-build.result != 'failure'
 
     steps:
       - uses: actions/checkout@v4

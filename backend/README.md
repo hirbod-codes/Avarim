@@ -1,5 +1,3 @@
-# Avarim
-
 ## for production
 
 run (with production env values):
